@@ -37,7 +37,8 @@ let package = Package(
       dependencies: ["ParakeetMacros"]),
     .testTarget(
       name: "ParakeetTests",
-      dependencies: ["Parakeet"]),
+      dependencies: ["Parakeet"],
+      swiftSettings: [.swiftLanguageMode(.v6)]),
     .testTarget(
       name: "ParakeetMacrosTests",
       dependencies: [

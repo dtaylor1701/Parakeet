@@ -31,7 +31,7 @@ Parakeet is designed for Swift developers across iOS, macOS, tvOS, watchOS, and 
 ## Feature Roadmap
 
 ### Short-Term (0-6 Months)
-- **Macro Stability**: Finalize the `@Action` macro to support all edge cases of Swift 5.9+.
+- **Macro Stability**: Finalize the `@Action` macro to support all edge cases of Swift 6.0+.
 - **Enhanced Documentation**: Create a "Cookbook" of common patterns (e.g., Auth flows, Networking, Local DB transactions).
 - **Sample Application**: Release a comprehensive "Real World" app (e.g., a Task Manager) demonstrating Parakeet in a SwiftUI/MVVM context.
 

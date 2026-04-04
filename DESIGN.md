@@ -27,9 +27,9 @@ Parakeet is a lightweight, protocol-oriented framework for Swift designed to enc
 ### Interaction Flow
 1.  A **Performer** (e.g., `ProfileView`) identifies a need for an action (e.g., `UpdateEmailAction`).
 2.  The Performer calls `perform(_:)`, passing the Action instance.
-3.  The framework automatically injects the `ActionContext` created by the Performer into the Action's `act(withContext:)` method.
+3.  The framework automatically injects the `ActionContext` created by the Performer (via the `async` `createActionContext()` method) into the Action's `act(withContext:)` method.
 4.  The Action executes its logic asynchronously and returns an `ActionResponse`.
-5.  If the Performer also conforms to `ActionErrorHandlerProviding`, any thrown errors are automatically routed to a centralized handler.
+5.  If the Performer also conforms to `ActionErrorHandlerProviding`, any thrown errors are automatically routed to the `handleActionError(_:)` method of the provided error handler.
 
 ## 4. Technical Specifications
 
@@ -37,11 +37,12 @@ Parakeet is a lightweight, protocol-oriented framework for Swift designed to enc
 Parakeet is built on Swift Concurrency (`async/await`). 
 *   Actions are naturally asynchronous and isolated via `Sendable` requirements.
 *   The `perform(_:)` extension provides a non-isolated `Task` wrapper for fire-and-forget actions, returning the `Task` to allow for lifecycle management (e.g., cancellation).
+*   Context creation and error handler retrieval are `async`, allowing for flexible dependency resolution (e.g., awaiting actor-isolated state).
 
 ### Error Handling
 Parakeet supports two tiers of error handling:
 1.  **Local**: The `perform` method can be awaited, allowing the caller to use `do-catch` blocks.
-2.  **Centralized**: By conforming to `ActionErrorHandlerProviding`, a Performer can delegate error processing to a dedicated `ActionErrorHandling` object, ensuring consistent UI alerts or logging across the application.
+2.  **Centralized**: By conforming to `ActionErrorHandlerProviding`, a Performer can delegate error processing to a dedicated `ActionErrorHandling` object (which is itself an `ActionErrorHandlerProviding`), ensuring consistent UI alerts or logging across the application. Centralized handling uses the `handleActionError(_:)` method.
 
 ### Swift Macros (`@Action`)
 The `@Action` macro automates repetitive tasks:

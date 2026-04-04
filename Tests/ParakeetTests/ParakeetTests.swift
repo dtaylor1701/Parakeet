@@ -110,11 +110,11 @@ final class TestProvider: ActionContextProviding, ActionErrorHandlerProviding, @
   let context = TestActionContext()
   let errorLogger = TestActionErrorHandler()
 
-  func createActionContext() -> TestActionContext {
+  func createActionContext() async -> TestActionContext {
     return context
   }
 
-  func actionErrorHandler() -> any ActionErrorHandling {
+  func actionErrorHandler() async -> any ActionErrorHandling {
     return errorLogger
   }
 }
@@ -122,7 +122,24 @@ final class TestProvider: ActionContextProviding, ActionErrorHandlerProviding, @
 final class TestActionErrorHandler: ActionErrorHandling, @unchecked Sendable {
   var lastError: (any Error)?
 
-  func handle(_ error: any Error) {
+  func handleActionError(_ error: any Error) {
     lastError = error
+  }
+}
+
+@MainActor
+struct ViewType: ActionContextProviding, ActionErrorHandlerProviding {
+  @MainActor
+  let context = TestActionContext()
+  
+  @MainActor
+  let errorLogger = TestActionErrorHandler()
+  
+  nonisolated func createActionContext() async -> TestActionContext {
+    return await MainActor.run { context }
+  }
+  
+  nonisolated func actionErrorHandler() async -> any ActionErrorHandling {
+    return await MainActor.run { errorLogger }
   }
 }

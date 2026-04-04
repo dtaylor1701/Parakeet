@@ -28,7 +28,7 @@ extension ActionContextProviding where Self: ActionErrorHandlerProviding {
     do {
       return try await action.act(withContext: createActionContext())
     } catch {
-      actionErrorHandler().handle(error)
+      await actionErrorHandler().handleActionError(error)
       return nil
     }
   }
@@ -45,17 +45,9 @@ extension ActionContextProviding where Self: ActionErrorHandlerProviding {
       do {
         return try await action.act(withContext: createActionContext())
       } catch {
-        actionErrorHandler().handle(error)
+        await actionErrorHandler().handleActionError(error)
         return nil
       }
     }
-  }
-}
-
-/// For `ActionContextProviding` conformance.
-public extension ActionContextContaining {
-  func createActionContext() -> ActionContext
-  {
-    return actionContext
   }
 }

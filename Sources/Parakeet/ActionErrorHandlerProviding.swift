@@ -14,14 +14,14 @@ import Foundation
 /// }
 ///
 /// extension MyViewModel: ActionErrorHandling {
-///     func handle(_ error: any Error) {
+///     func handleActionError(_ error: any Error) {
 ///         self.errorMessage = error.localizedDescription
 ///     }
 /// }
 /// ```
 public protocol ActionErrorHandlerProviding: Sendable {
   /// Returns the error handler responsible for processing errors.
-  func actionErrorHandler() -> any ActionErrorHandling
+  func actionErrorHandler() async -> any ActionErrorHandling
 }
 
 /// A protocol that defines an error handler for actions.
@@ -31,12 +31,12 @@ public protocol ActionErrorHandlerProviding: Sendable {
 public protocol ActionErrorHandling: ActionErrorHandlerProviding {
   /// Processes the provided error.
   /// - Parameter error: The error that occurred during action execution.
-  func handle(_ error: any Error)
+  func handleActionError(_ error: any Error)
 }
 
 extension ActionErrorHandling {
   /// Default implementation that returns self as the error handler.
-  public func actionErrorHandler() -> any ActionErrorHandling {
+  public func actionErrorHandler() async -> any ActionErrorHandling {
     return self
   }
 }
