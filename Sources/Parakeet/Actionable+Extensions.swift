@@ -16,6 +16,10 @@ extension ActionContextProviding {
 public typealias ActionContextProvidingErrorHandling = ActionContextProviding
   & ActionErrorHandlerProviding
 
+/// A composite type that requires both `MainActorActionContextProviding` and `MainActorActionErrorHandlerProviding`.
+public typealias MainActorActionContextProvidingErrorHandling = MainActorActionContextProviding
+  & MainActorActionErrorHandlerProviding
+
 extension ActionContextProviding where Self: ActionErrorHandlerProviding {
   /// Executes the provided action asynchronously within the context provided by this container.
   ///
@@ -28,7 +32,7 @@ extension ActionContextProviding where Self: ActionErrorHandlerProviding {
     do {
       return try await action.act(withContext: createActionContext())
     } catch {
-      await actionErrorHandler().handleActionError(error)
+      await routeActionError(error)
       return nil
     }
   }
@@ -45,9 +49,18 @@ extension ActionContextProviding where Self: ActionErrorHandlerProviding {
       do {
         return try await action.act(withContext: createActionContext())
       } catch {
-        await actionErrorHandler().handleActionError(error)
+        await routeActionError(error)
         return nil
       }
+    }
+  }
+
+  private func routeActionError(_ error: any Error) async {
+    let handler = await actionErrorHandler()
+    if let mainActorHandler = handler as? any MainActorActionErrorHandling {
+      await mainActorHandler.handleMainActorActionError(error)
+    } else {
+      handler.handleActionError(error)
     }
   }
 }

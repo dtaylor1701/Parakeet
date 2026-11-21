@@ -16,7 +16,7 @@ Add Parakeet as a dependency in your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/RambleLogic/Parakeet.git", from: "1.1.0")
+    .package(url: "https://github.com/RambleLogic/Parakeet.git", from: "1.4.0")
 ]
 ```
 
@@ -33,7 +33,7 @@ public protocol Actionable: Sendable {
 }
 ```
 
-### ActionContextProviding
+### ActionContextProviding & MainActorActionContextProviding
 The execution environment (e.g., a View, ViewModel, or Coordinator) conforms to this protocol to provide the context required by an action.
 
 ```swift
@@ -41,9 +41,16 @@ public protocol ActionContextProviding {
     associatedtype ActionContext
     func createActionContext() async -> ActionContext
 }
+
+@MainActor
+public protocol MainActorActionContextProviding: ActionContextProviding, Sendable
+where ActionContext == MainActorActionContext {
+    associatedtype MainActorActionContext: Sendable
+    func makeActionContext() -> MainActorActionContext
+}
 ```
 
-### ActionErrorHandling
+### ActionErrorHandling & MainActorActionErrorHandling
 Parakeet provides a mechanism for centralized error handling, allowing the environment to handle errors thrown by actions.
 
 ```swift
@@ -54,7 +61,19 @@ public protocol ActionErrorHandlerProviding: Sendable {
 public protocol ActionErrorHandling: ActionErrorHandlerProviding {
     func handleActionError(_ error: any Error)
 }
+
+@MainActor
+public protocol MainActorActionErrorHandlerProviding: ActionErrorHandlerProviding {
+    func makeActionErrorHandler() -> any ActionErrorHandling
+}
+
+@MainActor
+public protocol MainActorActionErrorHandling: ActionErrorHandling, MainActorActionErrorHandlerProviding {
+    func handleMainActorActionError(_ error: any Error)
+}
 ```
+
+Use `MainActorActionContextProviding`, `MainActorActionErrorHandlerProviding` (or the `MainActorActionContextProvidingErrorHandling` composite alias), and `MainActorActionErrorHandling` in `@MainActor` SwiftUI views and state containers to avoid `nonisolated` + `MainActor.run` boilerplate.
 
 ## Usage
 
@@ -86,7 +105,7 @@ struct FetchUserAction {
 Conform your execution environment to `ActionContextProviding` and use the `perform` extension methods.
 
 ```swift
-class UserViewModel: ActionContextProviding, ActionErrorHandlerProviding {
+final class UserViewModel: ActionContextProviding, ActionErrorHandlerProviding, @unchecked Sendable {
     typealias ActionContext = MyActionContext
     
     // ... dependencies ...
@@ -115,44 +134,47 @@ extension UserViewModel {
 ```
 
 ### 4. Usage in SwiftUI
-Trigger actions directly from your SwiftUI views.
+Trigger actions directly from your `@MainActor` SwiftUI views using `MainActorActionContextProviding` and `MainActorActionErrorHandlerProviding` (with `MainActorActionErrorHandling` on your state container):
 
 ```swift
-struct MyView: View, ActionContextProviding, ActionErrorHandlerProviding {
-    @Environment(AppModel.self) var model
-    @Environment(ViewState.self) var viewState
-    
-    @State private var error: Error?
-    @State private var presentingError: Bool = false
-    
-    var body: some View {
-        Button("Refresh") {
-            perform(FetchUserAction(userId: "123"))
-        }
-        .alert("An error occurred", isPresented: $presentingError, presenting: error) { error in 
-          Button("Ok") {
-            presentingError = false
-          }
-        }
-    }
+@MainActor
+@Observable
+final class AppViewState: MainActorActionErrorHandling {
+    var error: (any Error)?
+    var presentingError: Bool = false
 
-    nonisolated func createActionContext() async -> MyActionContext {
-        return MyActionContext(model: model, viewState: viewState)
-    } 
-    
-    nonisolated func actionErrorHandler() async -> any ActionErrorHandling {
-        return self
-    }
-}
-
-extension MyView: ActionErrorHandling {
-    nonisolated func handleActionError(_ error: Error) {
+    func handleMainActorActionError(_ error: any Error) {
         self.error = error
         presentingError = true
     }
 }
 
+struct MyView: View, MainActorActionContextProviding, MainActorActionErrorHandlerProviding {
+    @Environment(AppModel.self) private var model
+    @Environment(AppViewState.self) private var viewState
+
+    var body: some View {
+        Button("Refresh") {
+            perform(FetchUserAction(userId: "123"))
+        }
+        .alert("An error occurred", isPresented: Bindable(viewState).presentingError) {
+            Button("Ok") {
+                viewState.presentingError = false
+            }
+        }
+    }
+
+    func makeActionContext() -> MyActionContext {
+        MyActionContext(model: model, viewState: viewState)
+    }
+
+    func makeActionErrorHandler() -> any ActionErrorHandling {
+        viewState
+    }
+}
 ```
+
+For non-isolated containers, conform directly to `ActionContextProviding`, `ActionErrorHandlerProviding`, and `ActionErrorHandling` and implement `nonisolated` methods.
 
 ## Project Structure
 

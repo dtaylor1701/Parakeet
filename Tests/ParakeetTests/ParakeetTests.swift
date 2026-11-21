@@ -27,6 +27,17 @@ struct ParakeetTests {
 
     await provider.perform(action)
     #expect(provider.context.didAct)
+
+    let failingResult: Void? = await provider.perform(LegacyFailingAction())
+    #expect(failingResult == nil)
+    #expect(provider.errorLogger.lastError as? LegacySampleError == .boom)
+
+    let view = ViewType()
+    let viewTask: Task<Void?, Never> = view.perform(LegacyFailingAction())
+    let viewResult: Void? = await viewTask.value
+    #expect(viewResult == nil)
+    let capturedError = await MainActor.run { view.errorLogger.lastError }
+    #expect(capturedError as? LegacySampleError == .boom)
   }
 
   @Test func actionWithMacro() async {
@@ -95,6 +106,18 @@ struct ReturningAction {
 
   func act(withContext context: TestActionContext) async throws -> String {
     return "Success"
+  }
+}
+
+enum LegacySampleError: Error, Equatable {
+  case boom
+}
+
+struct LegacyFailingAction: Actionable {
+  typealias ActionContext = TestActionContext
+
+  func act(withContext context: TestActionContext) async throws {
+    throw LegacySampleError.boom
   }
 }
 

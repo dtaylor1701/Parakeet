@@ -27,22 +27,23 @@ Parakeet is a lightweight, protocol-oriented framework for Swift designed to enc
 ### Interaction Flow
 1.  A **Performer** (e.g., `ProfileView`) identifies a need for an action (e.g., `UpdateEmailAction`).
 2.  The Performer calls `perform(_:)`, passing the Action instance.
-3.  The framework automatically injects the `ActionContext` created by the Performer (via the `async` `createActionContext()` method) into the Action's `act(withContext:)` method.
+3.  The framework automatically injects the `ActionContext` created by the Performer (via `createActionContext()`, or synchronously on the main actor via `makeActionContext()` on `MainActorActionContextProviding`) into the Action's `act(withContext:)` method.
 4.  The Action executes its logic asynchronously and returns an `ActionResponse`.
-5.  If the Performer also conforms to `ActionErrorHandlerProviding`, any thrown errors are automatically routed to the `handleActionError(_:)` method of the provided error handler.
+5.  If the Performer also conforms to `ActionErrorHandlerProviding` (or `MainActorActionErrorHandlerProviding`), any thrown errors are automatically routed to `handleMainActorActionError(_:)` on `MainActorActionErrorHandling` conformers (awaited on `@MainActor`) or `handleActionError(_:)` on legacy `ActionErrorHandling` conformers.
 
 ## 4. Technical Specifications
 
 ### Concurrency Model
-Parakeet is built on Swift Concurrency (`async/await`). 
+Parakeet is built on Swift Concurrency (`async/await`) and Swift 6 strict concurrency.
 *   Actions are naturally asynchronous and isolated via `Sendable` requirements.
-*   The `perform(_:)` extension provides a non-isolated `Task` wrapper for fire-and-forget actions, returning the `Task` to allow for lifecycle management (e.g., cancellation).
-*   Context creation and error handler retrieval are `async`, allowing for flexible dependency resolution (e.g., awaiting actor-isolated state).
+*   The `perform(_:)` extension provides a `Task` wrapper for fire-and-forget actions, returning the `Task` to allow for lifecycle management (e.g., cancellation).
+*   Context creation and error handler retrieval are `async` on the base protocols, allowing for flexible dependency resolution across isolation boundaries.
+*   `@MainActor` refinements (`MainActorActionContextProviding`, `MainActorActionErrorHandlerProviding`, `MainActorActionErrorHandling`, and `MainActorActionContextProvidingErrorHandling`) let SwiftUI views and `@MainActor` state containers provide synchronous `makeActionContext()`, `makeActionErrorHandler()`, and `handleMainActorActionError(_:)` implementations while Parakeet supplies the `nonisolated` async bridges and awaits main-actor error handling deterministically inside `perform(_:)`.
 
 ### Error Handling
 Parakeet supports two tiers of error handling:
 1.  **Local**: The `perform` method can be awaited, allowing the caller to use `do-catch` blocks.
-2.  **Centralized**: By conforming to `ActionErrorHandlerProviding`, a Performer can delegate error processing to a dedicated `ActionErrorHandling` object (which is itself an `ActionErrorHandlerProviding`), ensuring consistent UI alerts or logging across the application. Centralized handling uses the `handleActionError(_:)` method.
+2.  **Centralized**: By conforming to `ActionErrorHandlerProviding` (or `MainActorActionErrorHandlerProviding`), a Performer can delegate error processing to a dedicated `ActionErrorHandling` or `MainActorActionErrorHandling` object, ensuring consistent UI alerts or logging across the application. Centralized handling routes through `handleMainActorActionError(_:)` on `@MainActor` conformers (awaited directly by `perform(_:)`) and `handleActionError(_:)` on legacy conformers.
 
 ### Swift Macros (`@Action`)
 The `@Action` macro automates repetitive tasks:
